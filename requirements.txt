@@ -1,0 +1,10 @@
+# Install PyTorch from the CPU wheel index first (this machine has no GPU):
+#   .venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# then:
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+torch>=2.2
+torchvision>=0.17
+ultralytics>=8.2
+opencv-python>=4.9
+numpy>=1.26

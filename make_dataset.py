@@ -54,17 +54,22 @@ def main() -> None:
         print(f"{folder.name}: {len(train)} train / {len(val)} val"
               + (f"  ({missing} unlabeled, skipped)" if missing else ""))
 
-    yaml = DATASET / "data.yaml"
     lines = [
-        f"path: {DATASET}",
+        f"path: {DATASET.as_posix()}",
         "train: images/train",
         "val: images/val",
         f"nc: {len(names)}",
         "names:",
     ]
     lines += [f'  {i}: "{n}"' for i, n in enumerate(names)]
+
+    # Two copies: one next to the images, one at the repo root (easy to find).
+    yaml = DATASET / "data.yaml"
     yaml.write_text("\n".join(lines) + "\n")
+    root_yaml = ROOT / "data.yaml"
+    root_yaml.write_text("\n".join(lines) + "\n")
     print(f"\nwrote {yaml}")
+    print(f"wrote {root_yaml}")
     total = sum(1 for _ in (DATASET / "images").rglob("*.*"))
     print(f"{total} images in the dataset")
     if total == 0:

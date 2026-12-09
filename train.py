@@ -16,7 +16,9 @@ from ultralytics import YOLO
 
 from config import ROOT
 
-DATASET = ROOT / "dataset" / "data.yaml"
+DATASET = ROOT / "data.yaml"
+if not DATASET.exists():
+    DATASET = ROOT / "dataset" / "data.yaml"
 
 
 def main() -> None:

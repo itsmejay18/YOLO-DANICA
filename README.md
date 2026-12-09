@@ -1,78 +1,150 @@
 # YOLO Rubik's Cube Detector
 
-Detects your 3 trained objects live from the webcam:
+Detects **3 trained objects** live from your local webcam:
 
 | class | folder |
 |---|---|
-| Rubix 2x2 | `Rubix 2x2/` |
-| Rubix 3x3 | `Rubix 3x3/` |
-| Rubix pyraminx | `Rubix pyraminx/` |
+| `rubiks 3x3` | `rubiks 3x3/` |
+| `rubix 2x2` | `rubix 2x2/` |
+| `rubix-pyraminx` | `rubix-pyraminx/` |
 
-Class name = folder name. Rename a folder to rename a class.
+The folder name is the class name. The class order is alphabetical, so the
+model's class IDs are `0 = rubiks 3x3`, `1 = rubix 2x2`, `2 = rubix-pyraminx`.
 
 ## Pipeline
 
 ```
-raw photos (100 per folder)  →  autolabel.py  →  make_dataset.py  →  train.py  →  webcam.py
+raw photos  ->  auto_annotate.py  ->  make_dataset.py  ->  train.py  ->  webcam.py
+(3 folders)     (or autolabel.py)     (YOLO dataset +        (train)       (live camera)
+                                       data.yaml)
 ```
 
-## 1. Put the photos in the folders
+## 0. Install Python + dependencies (once)
 
-~100 photos per object, one object per photo. Good variety matters more than
-count: rotate the cube, different angles, distances, lighting and backgrounds.
-The cube should be fully inside the frame.
+Windows, from the project folder:
 
-No camera shots yet? `python capture.py "Rubix 3x3"` saves webcam stills
-(SPACE to shoot, `n` to switch class, `q` to quit).
-
-## 2. Label (one box per photo)
-
-```
-.venv/bin/python autolabel.py                 # all unlabeled photos
-.venv/bin/python autolabel.py "Rubix 2x2"     # just one class
-.venv/bin/python autolabel.py --all           # redo everything
+```bat
+winget install -e --id Python.Python.312
 ```
 
-The tool proposes a box automatically. Press **ENTER** if it's right, **drag**
-with the mouse to draw a correct one. `c` clear, `b` back, `q` quit.
-Progress saves after every image — you can stop and resume any time.
+Close and reopen the terminal after installing Python, then:
 
-## 3. Build the dataset (80/20 split)
+```bat
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+This installs CPU PyTorch, Ultralytics (YOLOv8), OpenCV and NumPy. There is no
+GPU on this machine, so the CPU wheels are the right choice.
+
+> On macOS/Linux the venv interpreter is `.venv/bin/python` instead of
+> `.venv\Scripts\python.exe`.
+
+## 1. Photos
+
+Each object already has its photos in its folder:
+
+| folder | photos |
+|---|---|
+| `rubiks 3x3/` | ~100 |
+| `rubix 2x2/` | ~121 |
+| `rubix-pyraminx/` | ~112 |
+
+More variety (angle, distance, lighting, background) beats more photos. Keep
+the whole cube inside the frame. To add more shots from the local camera:
+
+```bat
+.venv\Scripts\python.exe capture.py "rubix 2x2"
+```
+
+`SPACE` saves a photo, `n` switches class, `q` quits.
+
+## 2. Annotate
+
+Fully automatic (recommended first pass, no clicking):
+
+```bat
+.venv\Scripts\python.exe auto_annotate.py
+```
+
+It writes one YOLO box per photo to `labels_raw/<class>/<image>.txt`, using a
+GrabCut proposal with a centered fallback. Re-run with `--all` to redo
+everything, or `--class "rubix 2x2"` for a single folder.
+
+Review / correct boxes by hand (optional but improves accuracy):
+
+```bat
+.venv\Scripts\python.exe autolabel.py
+.venv\Scripts\python.exe autolabel.py "rubix 2x2"
+.venv\Scripts\python.exe autolabel.py --all
+```
+
+The tool proposes a box; press **ENTER** to accept it or **drag** the mouse to
+draw a correct one. `c` clear, `b` back, `q` quit. Progress is saved after
+every image, so you can stop and resume.
+
+## 3. Build the YOLO dataset + YAML
+
+```bat
+.venv\Scripts\python.exe make_dataset.py
+```
+
+This wires the 3 folders into a YOLO image dataset and writes the YAML:
 
 ```
-.venv/bin/python make_dataset.py
+dataset/images/{train,val}/   dataset/labels/{train,val}/
+data.yaml                     <- nc: 3 + the 3 class names
+dataset/data.yaml             <- identical copy
 ```
+
+Split is 80/20 per class (`--val 0.2`). Unlabeled photos are skipped.
 
 ## 4. Train
 
-```
-.venv/bin/python train.py
+```bat
+.venv\Scripts\python.exe train.py
 ```
 
-CPU training, yolov8n, ~1–2 hours for 100 epochs. It early-stops if the
-validation score stalls. Weights land in `runs/rubix/weights/best.pt`.
-Outputs to watch: `mAP50` should climb above ~0.8 for a clean dataset.
+Defaults: YOLOv8n, 100 epochs, `imgsz 640`, batch 8, CPU, early stop after 25
+stalled epochs. Expect roughly 1–2 hours on this machine. Weights land in
+`runs/rubix/weights/best.pt`. Watch `mAP50` — above ~0.8 is a clean dataset.
+
+Useful options:
+
+```bat
+.venv\Scripts\python.exe train.py --epochs 150 --imgsz 640 --batch 8 --name rubix_v2
+```
 
 ## 5. Live camera detection (the demo)
 
-```
-.venv/bin/python webcam.py
+Uses your local webcam (`--cam 0` by default; try `--cam 1` if that is wrong):
+
+```bat
+.venv\Scripts\python.exe webcam.py
+.venv\Scripts\python.exe webcam.py --conf 0.6 --cam 0 --imgsz 480
 ```
 
-A window opens and draws boxes **only** for the 3 trained classes.
-`s` saves a snapshot, `q` quits. Options: `--conf 0.6`, `--cam 1`, `--imgsz 640`.
+A window opens and draws boxes **only** for the 3 trained classes. `s` saves a
+snapshot to `snapshots/`, `q` quits.
 
-Single image test: `.venv/bin/python predict.py some_photo.jpg`
+Single image / folder test:
+
+```bat
+.venv\Scripts\python.exe predict.py some_photo.jpg
+.venv\Scripts\python.exe predict.py "rubix 2x2" --conf 0.6
+```
+
+Annotated copies are written to `predictions/`.
 
 ## Notes
 
-- Machine has no working GPU, so everything runs on CPU. Keep `--imgsz 480`
-  in `webcam.py` for a smooth preview.
-- The dataset folder layout is written by `make_dataset.py`; never edit it by
-  hand — rerun the script instead.
-- If detection is shaky: more varied photos beats more epochs. Re-label any
-  photos where the box included lots of background.
-- Environment: `.venv` (Python 3.12 + CPU torch + ultralytics), rebuilt with
-  `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python
-  torch torchvision --index-url https://download.pytorch.org/whl/cpu &&
-  uv pip install --python .venv/bin/python ultralytics`
+- Machine has no working GPU: everything runs on CPU. Keep `--imgsz 480` in
+  `webcam.py` for a smooth preview.
+- `make_dataset.py` owns the `dataset/` layout and both `data.yaml` files —
+  never edit them by hand, rerun the script instead.
+- Shaky detection? More varied photos beats more epochs. Re-label photos where
+  the box included lots of background.
+- Environment: `.venv` (Python 3.12 + CPU torch + ultralytics). Rebuild with the
+  commands in step 0.
