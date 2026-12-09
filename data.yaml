@@ -1,0 +1,8 @@
+path: C:/Users/LENOVO/Documents/GitHub/YOLO-DANICA/dataset
+train: images/train
+val: images/val
+nc: 3
+names:
+  0: "rubiks 3x3"
+  1: "rubix 2x2"
+  2: "rubix-pyraminx"

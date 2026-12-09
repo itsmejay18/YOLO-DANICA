@@ -1,8 +1,8 @@
 """Automatic annotation - one YOLO box per photo, no GUI.
 
-This is the headless version of autolabel.py. It proposes a box with the same
-GrabCut method, sanity-checks it, and writes the label straight to
-labels_raw/<class>/<image>.txt (YOLO format: class cx cy w h, all 0-1).
+This is the headless, multi-core version of autolabel.py. It proposes a box
+with the same GrabCut method, sanity-checks it, and writes the label straight
+to labels_raw/<class>/<image>.txt (YOLO format: class cx cy w h, all 0-1).
 
 Use this to bootstrap a dataset quickly, then review/adjust any bad boxes with
 autolabel.py (drag a new box + ENTER).
@@ -11,9 +11,12 @@ Usage:
     .venv\\Scripts\\python.exe auto_annotate.py
     .venv\\Scripts\\python.exe auto_annotate.py --all          # redo everything
     .venv\\Scripts\\python.exe auto_annotate.py --class "rubix 2x2"
+    .venv\\Scripts\\python.exe auto_annotate.py --workers 4
 """
 
 import argparse
+import os
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import cv2
@@ -49,14 +52,18 @@ def clean_box(
     return x, y, bw, bh
 
 
-def write_label(path: Path, cls_idx: int, img) -> None:
+def label_image(path_str: str, cls_idx: int) -> tuple[Path, int, str] | None:
+    """Worker: read one image, propose a box, return the YOLO label text."""
+    path = Path(path_str)
+    img = cv2.imread(str(path))
+    if img is None:
+        return None
     h, w = img.shape[:2]
     x, y, bw, bh = clean_box(propose_box(img), w, h)
     cx, cy = (x + bw / 2) / w, (y + bh / 2) / h
     nw, nh = bw / w, bh / h
-    out = LABELS_RAW / path.parent.name / (path.stem + ".txt")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(f"{cls_idx} {cx:.6f} {cy:.6f} {nw:.6f} {nh:.6f}\n")
+    text = f"{cls_idx} {cx:.6f} {cy:.6f} {nw:.6f} {nh:.6f}\n"
+    return path, cls_idx, text
 
 
 def main() -> None:
@@ -65,6 +72,9 @@ def main() -> None:
                     help="only annotate this class folder")
     ap.add_argument("--all", action="store_true",
                     help="redo images that already have a label")
+    ap.add_argument("--workers", type=int,
+                    default=max(1, min(8, os.cpu_count() or 4)),
+                    help="parallel worker processes (default: up to 8)")
     args = ap.parse_args()
 
     dirs = class_dirs()
@@ -72,28 +82,46 @@ def main() -> None:
     if args.only and args.only not in names:
         raise SystemExit(f"Unknown class '{args.only}'. Available: {names}")
 
-    grand_total = 0
+    per_class = {}
     for cls_idx, folder in enumerate(dirs):
         if args.only and folder.name != args.only:
             continue
         images = images_in(folder)
-        done = skipped = unreadable = 0
+        todo = []
+        skipped = 0
         for img_path in images:
             label = LABELS_RAW / folder.name / (img_path.stem + ".txt")
             if label.exists() and not args.all:
                 skipped += 1
                 continue
-            img = cv2.imread(str(img_path))
-            if img is None:
-                unreadable += 1
-                continue
-            write_label(img_path, cls_idx, img)
-            done += 1
-        grand_total += done
-        print(f"{folder.name}: {done} annotated, {skipped} already labeled"
+            todo.append((str(img_path), cls_idx))
+        per_class[folder.name] = [len(todo), skipped, 0]
+        print(f"{folder.name}: {len(todo)} to annotate, {skipped} already labeled")
+
+        if not todo:
+            continue
+        done = unreadable = 0
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            futures = [pool.submit(label_image, p, ci) for p, ci in todo]
+            for fut in as_completed(futures):
+                result = fut.result()
+                if result is None:
+                    unreadable += 1
+                    continue
+                path, _, text = result
+                out = LABELS_RAW / path.parent.name / (path.stem + ".txt")
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(text)
+                done += 1
+        per_class[folder.name] = [done, skipped, unreadable]
+        print(f"{folder.name}: {done} annotated"
               + (f", {unreadable} unreadable" if unreadable else ""))
 
-    print(f"\nDone. {grand_total} new label(s) in {LABELS_RAW}")
+    print("\nSummary:")
+    for name, (done, skipped, bad) in per_class.items():
+        print(f"  {name}: {done} done, {skipped} skipped"
+              + (f", {bad} unreadable" if bad else ""))
+    print(f"\nLabels in {LABELS_RAW}")
     print("Next: .venv\\Scripts\\python.exe make_dataset.py")
 
 

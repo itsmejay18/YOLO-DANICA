@@ -108,13 +108,27 @@ Split is 80/20 per class (`--val 0.2`). Unlabeled photos are skipped.
 ```
 
 Defaults: YOLOv8n, 100 epochs, `imgsz 640`, batch 8, CPU, early stop after 25
-stalled epochs. Expect roughly 1–2 hours on this machine. Weights land in
-`runs/rubix/weights/best.pt`. Watch `mAP50` — above ~0.8 is a clean dataset.
+stalled epochs. On this CPU that is slow (roughly 5–10 hours); it usually
+early-stops before that. Weights land in `runs/rubix/weights/best.pt`. Watch
+`mAP50` — above ~0.8 is a clean dataset.
 
-Useful options:
+Faster first run (about half the time, still plenty for cubes):
+
+```bat
+.venv\Scripts\python.exe train.py --epochs 60 --imgsz 480 --name rubix
+```
+
+Full run / variations:
 
 ```bat
 .venv\Scripts\python.exe train.py --epochs 150 --imgsz 640 --batch 8 --name rubix_v2
+```
+
+A 1-epoch smoke test (a few minutes) is a good way to confirm everything is
+wired before committing to a long run:
+
+```bat
+.venv\Scripts\python.exe train.py --epochs 1 --imgsz 320 --name smoke_test
 ```
 
 ## 5. Live camera detection (the demo)

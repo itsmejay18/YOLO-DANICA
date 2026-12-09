@@ -10,6 +10,7 @@ improving for 25 epochs, training stops early automatically.
 """
 
 import argparse
+import sys
 import time
 
 from ultralytics import YOLO
@@ -53,7 +54,7 @@ def main() -> None:
     mins = (time.time() - t0) / 60
     best = ROOT / "runs" / args.name / "weights" / "best.pt"
     print(f"\nFinished in {mins:.0f} min. Best weights: {best}")
-    print("Now run:  .venv/bin/python webcam.py")
+    print(f"Now run:  {sys.executable} webcam.py")
 
 
 if __name__ == "__main__":
