@@ -1,0 +1,8 @@
+.venv/
+dataset/
+labels_raw/
+runs/
+predictions/
+snapshots/
+__pycache__/
+*.pyc
