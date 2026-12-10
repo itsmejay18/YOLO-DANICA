@@ -34,11 +34,53 @@ INFER_SIDE = 640        # size used for the auto proposal
 
 
 # ---------------------------------------------------------------- proposal
-def propose_box(img: np.ndarray) -> tuple[int, int, int, int] | None:
-    """Rough bounding box of the object, using GrabCut seeded by a centre rect."""
-    h, w = img.shape[:2]
-    s = min(1.0, INFER_SIDE / max(h, w))
-    small = cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img.copy()
+def bg_box(small: np.ndarray) -> tuple[int, int, int, int] | None:
+    """Bounding box from background-colour differencing (uniform table/desk).
+
+    The object sits on a fairly even background, so the median border colour is
+    a good background model. Everything that differs enough from it is
+    foreground. This is much tighter than a GrabCut centre rect, which tends to
+    swallow the table when the object is small in frame (e.g. the 2x2 cube).
+    """
+    sh, sw = small.shape[:2]
+    b = max(3, int(0.04 * min(sh, sw)))
+    border = np.vstack([
+        small[:b].reshape(-1, 3), small[-b:].reshape(-1, 3),
+        small[:, :b].reshape(-1, 3), small[:, -b:].reshape(-1, 3),
+    ])
+    bg_lab = cv2.cvtColor(border.reshape(-1, 1, 3), cv2.COLOR_BGR2LAB).reshape(-1, 3)
+    median = np.median(bg_lab, axis=0)
+
+    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).astype(np.float32)
+    dist = np.linalg.norm(lab - median, axis=2)
+    mask = (dist > 80).astype(np.uint8) * 255
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((11, 11), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours = [c for c in contours if cv2.contourArea(c) > 0.01 * mask.size]
+    if not contours:
+        return None
+
+    # Union the significant blobs so a cube split into faces still gets one box.
+    areas = [cv2.contourArea(c) for c in contours]
+    keep = [c for c, a in zip(contours, areas) if a >= 0.25 * max(areas)]
+    rects = [cv2.boundingRect(c) for c in keep]
+    x = min(r[0] for r in rects)
+    y = min(r[1] for r in rects)
+    x2 = max(r[0] + r[2] for r in rects)
+    y2 = max(r[1] + r[3] for r in rects)
+
+    if (x2 - x) * (y2 - y) < 0.03 * sh * sw:      # implausibly small
+        return None
+    # A few percent of margin so the box never clips the object.
+    pad = int(0.03 * max(x2 - x, y2 - y))
+    return (max(0, x - pad), max(0, y - pad),
+            min(sw, x2 + pad), min(sh, y2 + pad))
+
+
+def grabcut_box(small: np.ndarray) -> tuple[int, int, int, int] | None:
+    """Fallback: GrabCut seeded by a centre rect (works on cluttered scenes)."""
     sh, sw = small.shape[:2]
 
     rect = (int(sw * 0.08), int(sh * 0.08), int(sw * 0.84), int(sh * 0.84))
@@ -58,6 +100,24 @@ def propose_box(img: np.ndarray) -> tuple[int, int, int, int] | None:
     if cv2.contourArea(c) < 0.02 * sh * sw:      # proposal is useless, fall back
         return None
     x, y, bw, bh = cv2.boundingRect(c)
+    return (x, y, bw, bh)        # coords in `small`, scaled by propose_box
+
+
+def propose_box(img: np.ndarray) -> tuple[int, int, int, int] | None:
+    """Tight box around the object, in full-resolution coordinates.
+
+    Tries background differencing first (tight, fast, ideal for these photos
+    against a table/desk) and falls back to GrabCut when that finds nothing.
+    """
+    h, w = img.shape[:2]
+    s = min(1.0, INFER_SIDE / max(h, w))
+    small = cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img.copy()
+
+    box = bg_box(small) or grabcut_box(small)
+    if box is None:
+        return None
+
+    x, y, bw, bh = box
     inv = 1.0 / s
     return (int(x * inv), int(y * inv), int(bw * inv), int(bh * inv))
 

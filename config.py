@@ -10,12 +10,13 @@ ROOT = Path(__file__).resolve().parent
 
 # Folders that are NOT class folders.
 EXCLUDE = {".venv", "dataset", "labels_raw", "runs", "scripts", ".git",
-           "weights", "__pycache__", "snapshots", "predictions"}
+           "weights", "__pycache__", "snapshots", "predictions",
+           "custom_dataset", "dataset_split", "results"}
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 # Labeling / dataset settings
 VAL_FRACTION = 0.2          # 20% of each class used for validation
-CONF_THRESHOLD = 0.5        # default confidence for live detection
+CONF_THRESHOLD = 0.25       # default confidence for live detection (lab spec)
 
 
 def is_image(p: Path) -> bool:

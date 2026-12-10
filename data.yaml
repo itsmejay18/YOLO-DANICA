@@ -1,4 +1,4 @@
-path: C:/Users/LENOVO/Documents/GitHub/YOLO-DANICA/dataset
+path: /run/media/jay/OS/Users/Jay/Documents/GitHub/YOLO project/dataset
 train: images/train
 val: images/val
 nc: 3

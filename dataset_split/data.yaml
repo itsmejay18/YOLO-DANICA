@@ -1,0 +1,9 @@
+path: /run/media/jay/OS/Users/Jay/Documents/GitHub/YOLO project/dataset_split
+train: images/train
+val: images/val
+test: images/test
+nc: 3
+names:
+  0: "rubiks_2x2"
+  1: "rubiks_3x3"
+  2: "rubiks_pyraminx"
