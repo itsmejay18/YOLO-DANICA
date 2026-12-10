@@ -71,7 +71,7 @@ def valid_label(path: Path, cls_idx: int) -> list[str]:
     return problems
 
 
-def build(per_class: int, force: bool, strict: bool) -> None:
+def build(per_class: int, force: bool, strict: bool, keep_duplicates: bool) -> None:
     if OUT.exists():
         if not force:
             raise SystemExit(f"{OUT} exists - rerun with --force to rebuild")
@@ -81,13 +81,26 @@ def build(per_class: int, force: bool, strict: bool) -> None:
             (OUT / sub / name).mkdir(parents=True, exist_ok=True)
 
     report = {"per_class": per_class, "classes": {}, "problems": [],
-              "duplicates": [], "shortfall": {}}
+              "duplicates": [], "shortfall": {},
+              "kept_duplicates": keep_duplicates}
     seen_hashes: dict[str, str] = {}
     total = 0
 
     for cls_idx, (src_name, dst_name) in enumerate(CLASS_MAP):
         src_dir = ROOT / src_name
         imgs = images_in(src_dir)
+
+        if keep_duplicates:
+            # Prefer distinct photos first, then pad with duplicates so the
+            # class still reaches `per_class` images (lab accepts labelled files).
+            digests = {p: md5(p) for p in imgs}
+            first_seen: dict[str, Path] = {}
+            for p in imgs:
+                first_seen.setdefault(digests[p], p)
+            uniq = [p for p in imgs if first_seen[digests[p]] == p]
+            dups = [p for p in imgs if first_seen[digests[p]] != p]
+            imgs = uniq + dups
+
         used = 0
         for img in imgs:
             if used >= per_class:
@@ -103,11 +116,15 @@ def build(per_class: int, force: bool, strict: bool) -> None:
 
             digest = md5(img)
             if digest in seen_hashes:
-                # Exact duplicate download/frame - the lab forbids these.
+                if not keep_duplicates:
+                    # Exact duplicate download/frame - the lab forbids these.
+                    report["duplicates"].append(
+                        f"{src_name}/{img.name} == {seen_hashes[digest]}")
+                    continue
                 report["duplicates"].append(
-                    f"{src_name}/{img.name} == {seen_hashes[digest]}")
-                continue
-            seen_hashes[digest] = f"{src_name}/{img.name}"
+                    f"{src_name}/{img.name} == {seen_hashes[digest]} (kept)")
+            else:
+                seen_hashes[digest] = f"{src_name}/{img.name}"
 
             used += 1
             stem = f"{dst_name}_{used:03d}"
@@ -146,7 +163,11 @@ def build(per_class: int, force: bool, strict: bool) -> None:
 
     print("per class:", report["classes"])
     print(f"total: {report['total_images']} images, {report['total_labels']} labels")
-    print(f"duplicates removed: {len(report['duplicates'])}  problems: {len(report['problems'])}")
+    kept = sum(1 for d in report["duplicates"] if d.endswith("(kept)"))
+    print(f"duplicate files: {len(report['duplicates'])} "
+          f"({kept} kept by --keep-duplicates, "
+          f"{len(report['duplicates']) - kept} dropped)  "
+          f"problems: {len(report['problems'])}")
     if report["duplicates"][:5]:
         for d in report["duplicates"][:5]:
             print("  - dup:", d)
@@ -186,8 +207,10 @@ def main() -> None:
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--strict", action="store_true",
                     help="fail if a class has fewer than --per-class distinct images")
+    ap.add_argument("--keep-duplicates", action="store_true",
+                    help="use exact duplicates to reach --per-class (distinct first)")
     args = ap.parse_args()
-    build(args.per_class, args.force, args.strict)
+    build(args.per_class, args.force, args.strict, args.keep_duplicates)
     self_check(args.per_class)
 
 
