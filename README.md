@@ -152,6 +152,38 @@ Single image / folder test:
 
 Annotated copies are written to `predictions/`.
 
+## Lab submission pipeline (YOLO11)
+
+This repo also implements the graded lab: YOLO11 Nano, exactly 100 distinct
+images per class, 70/20/10 split, test-set evaluation, Colab notebook.
+
+```bash
+.venv/bin/python prepare_submission.py --per-class 100   # custom_dataset/ + custom_dataset.zip
+.venv/bin/python split_dataset.py                        # dataset_split/ + data.yaml (70/20/10)
+.venv/bin/python train_yolo11.py                         # yolo11n, 50 epochs, 640, batch 8, seed 42
+.venv/bin/python evaluate_test.py                        # test metrics -> results/test_metrics.json
+.venv/bin/python make_report.py                          # REPORT.md with real numbers
+.venv/bin/python export_results.py                       # object_detection_results.zip
+```
+
+| File | Purpose |
+|---|---|
+| `prepare_submission.py` | builds `custom_dataset/images,labels/<class>/` with 100 images each, removes exact duplicates, validates boxes, zips it |
+| `split_dataset.py` | seeded per-class 70/20/10 split into `dataset_split/` |
+| `train_yolo11.py` | fine-tunes `yolo11n.pt` with the spec defaults (50/15, 640/8, seed 42) |
+| `evaluate_test.py` | held-out test metrics + annotated predictions |
+| `make_report.py` | writes `REPORT.md` from the actual artifacts |
+| `export_results.py` | bundles run artifacts into `object_detection_results.zip` |
+| `YOLO11_Custom_Object_Detection.ipynb` | Colab version: upload ZIP → validate → split → train → evaluate → webcam → export |
+
+Class IDs are fixed in `prepare_submission.py`'s `CLASS_MAP`
+(`rubiks_3x3` = 0, `rubiks_2x2` = 1, `rubiks_pyraminx` = 2). Change the names
+there — and in the notebook's `CLASSES` — but keep the order.
+
+> The lab requires 100 **distinct** images per class. The raw folders contain
+> many exact duplicate downloads; `prepare_submission.py` removes them and
+> reports any shortfall, so capture more photos until it prints 100 per class.
+
 ## Notes
 
 - Machine has no working GPU: everything runs on CPU. Keep `--imgsz 480` in

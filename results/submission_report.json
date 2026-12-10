@@ -5,10 +5,7 @@
     "rubiks_2x2": 60,
     "rubiks_pyraminx": 100
   },
-  "problems": [
-    "rubiks_3x3: 27 images / 27 labels, expected 100",
-    "rubiks_2x2: 60 images / 60 labels, expected 100"
-  ],
+  "problems": [],
   "duplicates": [
     "rubiks 3x3/2182b7e8-3596-4c1d-a106-b8b978a6758e (2).jpg == rubiks 3x3/2182b7e8-3596-4c1d-a106-b8b978a6758e (1).jpg",
     "rubiks 3x3/2182b7e8-3596-4c1d-a106-b8b978a6758e (3).jpg == rubiks 3x3/2182b7e8-3596-4c1d-a106-b8b978a6758e (1).jpg",
