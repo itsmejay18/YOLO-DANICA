@@ -19,7 +19,7 @@ from pathlib import Path
 
 import cv2
 
-from config import ROOT, class_names
+from config import ROOT, class_names, open_camera
 
 WINDOW = "capture"
 
@@ -37,20 +37,27 @@ def main() -> None:
     else:
         idx = 0
 
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        sys.exit("Could not open the webcam (/dev/video0).")
-
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    cap = open_camera(0)
+    if cap is None:
+        sys.exit("Could not open the webcam. Close other apps using it and retry.")
 
     saved = {n: len(list((ROOT / n).glob("*.*"))) for n in names}
     last_save = 0.0
 
+    misses = 0
     while True:
-        ok, frame = cap.read()
+        try:
+            ok, frame = cap.read()
+        except cv2.error:
+            ok, frame = False, None
         if not ok:
-            break
+            misses += 1
+            if misses > 50:
+                print("Camera stopped delivering frames.")
+                break
+            time.sleep(0.04)
+            continue
+        misses = 0
 
         name = names[idx]
         count = saved[name]

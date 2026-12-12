@@ -23,6 +23,32 @@ def is_image(p: Path) -> bool:
     return p.suffix.lower() in IMG_EXTS
 
 
+def open_camera(index: int = 0, backend: str = "auto"):
+    """Open a local camera, falling back across Windows backends.
+
+    Returns an opened cv2.VideoCapture that has already delivered a frame,
+    or None. backend: "auto", "msmf" or "dshow".
+    """
+    import cv2
+
+    flags = {"msmf": cv2.CAP_MSMF, "dshow": cv2.CAP_DSHOW}
+    # DirectShow first: OpenCV's MSMF backend is unreliable on some webcams.
+    order = [flags[backend]] if backend in flags else [
+        cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY,
+    ]
+    for flag in order:
+        cap = cv2.VideoCapture(index, flag)
+        if cap.isOpened():
+            try:
+                ok, _ = cap.read()      # warm up and confirm it really works
+            except cv2.error:
+                ok = False
+            if ok:
+                return cap
+        cap.release()
+    return None
+
+
 def class_dirs() -> list[Path]:
     """All class folders, in a stable order."""
     return sorted(

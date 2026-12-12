@@ -18,7 +18,7 @@ from pathlib import Path
 import cv2
 from ultralytics import YOLO
 
-from config import CONF_THRESHOLD, ROOT
+from config import CONF_THRESHOLD, ROOT, open_camera
 
 WINDOW = "YOLO - trained objects"
 COLORS = [(0, 220, 0), (0, 165, 255), (255, 80, 80),
@@ -47,25 +47,37 @@ def main() -> None:
     ap.add_argument("--conf", type=float, default=CONF_THRESHOLD)
     ap.add_argument("--cam", type=int, default=0)
     ap.add_argument("--imgsz", type=int, default=480)   # smaller = faster on CPU
+    ap.add_argument("--backend", choices=("auto", "msmf", "dshow"),
+                    default="auto", help="camera backend (default: auto)")
     args = ap.parse_args()
 
     model = YOLO(str(find_model(args.model)))
     names = model.names
     print("trained classes:", [names[i] for i in sorted(names)])
 
-    cap = cv2.VideoCapture(args.cam)
-    if not cap.isOpened():
-        raise SystemExit(f"Could not open camera {args.cam}")
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    cap = open_camera(args.cam, args.backend)
+    if cap is None:
+        raise SystemExit(
+            f"Could not open camera {args.cam}. Try --cam 1, or --backend dshow."
+        )
 
     (ROOT / "snapshots").mkdir(exist_ok=True)
     prev, fps = time.time(), 0.0
 
+    misses = 0
     while True:
-        ok, frame = cap.read()
+        try:
+            ok, frame = cap.read()
+        except cv2.error:
+            ok, frame = False, None
         if not ok:
-            break
+            misses += 1
+            if misses > 50:            # ~2 s of dropped frames -> give up
+                print("Camera stopped delivering frames.")
+                break
+            time.sleep(0.04)
+            continue
+        misses = 0
         t0 = time.time()
         res = model.predict(frame, imgsz=args.imgsz, conf=args.conf, verbose=False)[0]
 

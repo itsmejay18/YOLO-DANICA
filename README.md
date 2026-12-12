@@ -143,6 +143,11 @@ Uses your local webcam (`--cam 0` by default; try `--cam 1` if that is wrong):
 A window opens and draws boxes **only** for the 3 trained classes. `s` saves a
 snapshot to `snapshots/`, `q` quits.
 
+Camera troubleshooting: if you see `MSMF ... can't grab frame`, close any app
+using the camera (Teams, browser) and/or force the DirectShow backend:
+`--backend dshow`. If there are several cameras (this laptop also has an IR
+camera), pick the RGB one with `--cam 1`.
+
 Single image / folder test:
 
 ```bat
