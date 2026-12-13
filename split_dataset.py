@@ -26,6 +26,10 @@ SRC = ROOT / "custom_dataset"
 OUT = ROOT / "dataset_split"
 RESULTS = ROOT / "results"
 
+# Class-ID order must match prepare_submission.CLASS_MAP and the IDs inside
+# the label files: 0 = 3x3, 1 = 2x2, 2 = pyraminx.
+CLASSES = ["rubiks_3x3", "rubiks_2x2", "rubiks_pyraminx"]
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -44,7 +48,17 @@ def main() -> None:
         (OUT / "labels" / split).mkdir(parents=True)
 
     rng = random.Random(args.seed)
-    classes = sorted(p.name for p in (SRC / "images").iterdir() if p.is_dir())
+    found = sorted(p.name for p in (SRC / "images").iterdir() if p.is_dir())
+    if set(found) != set(CLASSES):
+        raise SystemExit(f"class folders {found} != expected {CLASSES}")
+    for cls_id, cls in enumerate(CLASSES):
+        for label in (SRC / "labels" / cls).glob("*.txt"):
+            parts = label.read_text().split()
+            if parts and int(float(parts[0])) != cls_id:
+                raise SystemExit(
+                    f"{label}: class {parts[0]} != {cls_id}; "
+                    "fix the labels before writing data.yaml")
+    classes = CLASSES
     split_names = {}
     for cls in classes:
         imgs = sorted((SRC / "images" / cls).iterdir())

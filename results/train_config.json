@@ -1,16 +1,16 @@
 {
   "base": "yolo11n.pt",
-  "epochs": 50,
-  "patience": 15,
+  "epochs": 100,
+  "patience": 100,
   "imgsz": 640,
   "batch": 8,
   "seed": 42,
   "deterministic": true,
   "device": "cpu",
   "workers": 2,
-  "name": "rubiks_yolo11",
+  "name": "rubiks_yolo11_100e",
   "exist_ok": true,
   "plots": true,
   "verbose": true,
-  "data": "/run/media/jay/OS/Users/Jay/Documents/GitHub/YOLO project/dataset_split/data.yaml"
+  "data": "C:\\Users\\LENOVO\\Documents\\GitHub\\YOLO-DANICA\\dataset_split\\data.yaml"
 }
