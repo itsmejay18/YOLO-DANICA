@@ -6,7 +6,7 @@ Detects **3 trained objects** live from your local webcam:
 |---|---|
 | `rubiks 3x3` | `rubiks 3x3/` |
 | `rubix 2x2` | `rubix 2x2/` |
-| `rubix-pyraminx` | `rubix-pyraminx/` |.......
+| `rubix-pyraminx` | `rubix-pyraminx/` |
 
 The folder name is the class name. The class order is alphabetical, so the
 model's class IDs are `0 = rubiks 3x3`, `1 = rubix 2x2`, `2 = rubix-pyraminx`.
