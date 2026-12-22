@@ -199,3 +199,4 @@ there — and in the notebook's `CLASSES` — but keep the order.
   the box included lots of background.
 - Environment: `.venv` (Python 3.12 + CPU torch + ultralytics). Rebuild with the
   commands in step 0.
+
